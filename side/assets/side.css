@@ -291,3 +291,37 @@ textarea::placeholder { color: var(--muted); }
   .btn:active, .choice:active { transform: none; }
   .hl { transform: none; clip-path: none; }
 }
+
+/* ADR 0041: the "Had a fight" guest chat. Site tokens only. */
+.screen label { display: block; margin-top: 14px; font-weight: 700; font-size: 15px; }
+.screen label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+.screen label.check input { margin-top: 4px; width: 20px; height: 20px; flex: none; accent-color: var(--iris); }
+.screen input[type="text"], .screen input[type="date"], .screen input[type="email"] {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  min-height: 48px;
+  padding: 10px 14px;
+  font: 400 17px/1.4 var(--body);
+  color: var(--ink);
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: var(--pop-sm);
+}
+.screen input:focus-visible { outline: 3px solid var(--iris); outline-offset: 2px; }
+.chat { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.bubble {
+  max-width: 88%;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: var(--pop-sm);
+  background: var(--card);
+}
+.bubble.oliver { align-self: flex-start; background: var(--lavender); }
+.bubble.you { align-self: flex-end; background: var(--butter); }
+.bubble .who { display: block; font-size: 13px; font-weight: 700; color: var(--muted); }
+.bubble .said { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble .private { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 700; }
+#chat-text { min-height: 96px; margin-top: 14px; }

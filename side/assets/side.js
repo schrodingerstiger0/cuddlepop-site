@@ -27,10 +27,33 @@
   var MAX_SIDE = 4000; // fights.sides.SIDE_MAX on the server
   // Screens that offer the app and show the claim code (installBlock): the guest gets the code
   // there to prove the side is theirs. "Not yet" is not one: it pitches nothing (docs/18 §3 step 4).
-  var CLAIM_SCREENS = { done: true, sealed: true, reveal: true };
+  var CLAIM_SCREENS = { done: true, sealed: true, reveal: true, chat: true, limit: true };
   var CLOSED_STATUSES = { resolved: true, archived: true };
   var RETRY_MAX_MS = 30000;
   var CODE_RE = /^[A-Za-z0-9]{4,12}$/;
+  // ADR 0041, the "Had a fight" guest chat.
+  var CHAT_MAX = 2000;
+  var POLL_MS = 1500;
+  var POLL_MAX_MS = 45000;
+  var ANDROID_PACKAGE = 'app.cuddlepop.mobile';
+  var UNDER_18 = 'Cuddle Pop is for adults 18 and over.';
+
+  // The app link the guest carries into the app: the same 6-character code plus the claim code.
+  function chatDeepLink(code, claim) {
+    return 'cuddlepop://join/' + code + (claim ? '?claim=' + encodeURIComponent(claim) : '');
+  }
+  // Android: opens the installed app straight into Join, or (with a fallback) downloads the APK.
+  function androidIntentUrl(code, claim, fallback) {
+    return 'intent://join/' + code + (claim ? '?claim=' + encodeURIComponent(claim) : '') +
+      '#Intent;scheme=cuddlepop;package=' + ANDROID_PACKAGE +
+      (fallback ? ';S.browser_fallback_url=' + encodeURIComponent(fallback) : '') + ';end';
+  }
+  function platformOf(ua, touch) {
+    ua = String(ua || '');
+    if (/Android/i.test(ua)) return 'android';
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touch)) return 'ios';
+    return 'desktop';
+  }
 
   function parseCode(loc) {
     var m = (loc.pathname || '').match(/\/(?:join|side)\/([A-Za-z0-9]{4,12})\/?$/);
@@ -62,8 +85,8 @@
     var code = err && err.code;
     if (code === 'missing_code') {
       return {
-        title: 'This link is missing its code.',
-        body: "Ask them to send it again, or type the code from their message into the app's Join screen.",
+        title: "This link isn't complete.",
+        body: 'Ask them to send the whole link again.',
         retry: false,
       };
     }
@@ -135,6 +158,9 @@
         body: 'Open the link from their message again on this phone and you will pick up where you left off.',
         retry: true,
       };
+    }
+    if (code === 'not_a_fight_chat') {
+      return { title: "This link isn't for a chat.", body: 'Ask ' + them + ' to send it again.', retry: false };
     }
     if (code === 'rate_limited') {
       var secs = err.retryAfter;
@@ -214,7 +240,15 @@
       error: null, // full-screen ApiFailure
       claimCode: null, // from POST /guest/claim-code, minted once per visit
       claimExpiresAt: null,
+      // ADR 0041, the "Had a fight" chat: GuestChatOut from the API, the unsent draft and the
+      // device's platform for the download block.
+      chat: null,
+      draft: '',
+      platform: env.platform || 'desktop',
     };
+    var chatKey = 'cp_guest_chat_' + code; // '1' once this phone started a "Had a fight" chat
+    var pollTimer = null;
+    var pollSince = null;
     var claimRequested = false;
 
     function emit() {
@@ -319,6 +353,7 @@
     function stopTimers() {
       if (saveTimer) { cancel(saveTimer); saveTimer = null; }
       if (retryTimer) { cancel(retryTimer); retryTimer = null; }
+      if (pollTimer) { cancel(pollTimer); pollTimer = null; }
     }
     // Errors that move the guest somewhere instead of failing: true when handled.
     function routeError(err) {
@@ -387,6 +422,10 @@
         set({ screen: 'deleted', error: null, notice: null });
         return Promise.resolve();
       }
+      if (readGone() === 'chat_deleted') {
+        set({ screen: 'chatDeleted', error: null, notice: null });
+        return Promise.resolve();
+      }
       s.token = readToken();
       var held = !!s.token;
       set({ screen: 'loading', error: null, notice: null });
@@ -394,16 +433,200 @@
       return api('POST', '/invites/' + encodeURIComponent(code) + '/guest', undefined, held).then(
         function (data) {
           applyState(data || {});
+          if (s.fight && s.fight.flow === 'solo_chat') return loadChat();
           if (s.fight) return set({ screen: routeFight() });
           if (s.gameId) return loadGame();
           set({ screen: 'code' });
         },
         function (err) {
+          // A "Had a fight" link opens with a peek: the gate's Start makes the session (ADR 0041).
+          if (err && err.code === 'gate_needed') return peekChat();
+          if (held && wasChat() && chatEnding(err)) return explainChatEnd(err);
           // We held this link's token and it is used anyway: most likely they joined in the app.
           if (err && err.code === 'invite_used' && held) err.held = true;
           fail(err);
         }
       );
+    }
+
+    // ---- "Had a fight" chat (ADR 0041) ----
+    function wasChat() {
+      try { return !!storage && storage.getItem(chatKey) === '1'; } catch (e) { return false; }
+    }
+    function markChat() {
+      try { if (storage) storage.setItem(chatKey, '1'); } catch (e) { /* private mode */ }
+    }
+    function chatEnding(err) {
+      var c = err && err.code;
+      return isExpired(c) || c === 'invite_used' || c === 'invalid_token' || c === 'relationship_full';
+    }
+
+    function peekChat() {
+      set({ screen: 'loading', notice: null });
+      return api('GET', '/invites/' + encodeURIComponent(code) + '/peek').then(function (p) {
+        p = p || {};
+        s.name = cleanName(p.inviter_first_name);
+        s.you = cleanName(p.your_name);
+        s.expiresAt = p.expires_at || null;
+        if (p.status === 'joined') return set({ screen: 'joined', busy: false });
+        if (p.status === 'closed') return set({ screen: 'linkClosed', busy: false });
+        if (p.status === 'started') return fail(new ApiFailure(409, 'invite_used'));
+        set({ screen: 'gate', busy: false });
+      }, fail);
+    }
+
+    // The link stopped while this phone held it: say why (they joined, or it was replaced).
+    function explainChatEnd(err) {
+      stopTimers();
+      writeToken(null);
+      return api('GET', '/invites/' + encodeURIComponent(code) + '/peek').then(function (p) {
+        if (p && p.inviter_first_name) s.name = cleanName(p.inviter_first_name);
+        if (p && p.status === 'joined') return set({ screen: 'joined', busy: false, notice: null });
+        set({ screen: 'linkClosed', busy: false, notice: null });
+      }, function () { fail(err); });
+    }
+
+    function applyChat(c) {
+      if (!c) return;
+      s.chat = c;
+      if (c.inviter_first_name) s.name = cleanName(c.inviter_first_name);
+      if (c.your_first_name) s.you = cleanName(c.your_first_name);
+      markChat();
+    }
+    function chatScreen() {
+      return s.chat && s.chat.limit_reached ? 'limit' : 'chat';
+    }
+
+    function loadChat() {
+      set({ busy: true, notice: null });
+      return api('GET', '/guest/fight-chat', undefined, true).then(function (c) {
+        applyChat(c);
+        set({ busy: false, screen: chatScreen() });
+        schedulePoll();
+      }, chatTrouble);
+    }
+
+    function chatTrouble(err) {
+      if (err && err.code === 'guest_limit_reached') return loadChat();
+      if (err && err.code === 'gate_needed') return set({ busy: false, screen: 'gate' });
+      if (chatEnding(err)) return explainChatEnd(err);
+      trouble(err);
+    }
+
+    function localeOf() {
+      return env.locale ? String(env.locale()).slice(0, 35) : null;
+    }
+    function zoneOf() {
+      return env.timezone ? String(env.timezone()).slice(0, 64) : null;
+    }
+
+    // The gate's Start: the only call that makes this link's guest session.
+    function submitGate(firstName, dob, accepted) {
+      if (s.busy) return Promise.resolve();
+      firstName = String(firstName == null ? '' : firstName).trim().slice(0, 40);
+      dob = String(dob == null ? '' : dob).trim();
+      if (!firstName) return Promise.resolve(set({ notice: { title: 'Add your first name.', body: 'Oliver uses it to talk to you.' } }));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return Promise.resolve(set({ notice: { title: 'Add your date of birth.', body: UNDER_18 } }));
+      if (!accepted) return Promise.resolve(set({ notice: { title: 'Tick the box to go on.', body: "It says you're 18 or over and agree to the Terms and the Privacy Policy." } }));
+      set({ busy: true, notice: null });
+      var body = { first_name: firstName, date_of_birth: dob, accept_terms: true, locale: localeOf(), timezone: zoneOf() };
+      return api('POST', '/invites/' + encodeURIComponent(code) + '/fight-chat', body, !!readToken()).then(function (c) {
+        if (c && c.guest_token) { s.token = c.guest_token; writeToken(c.guest_token, c.ends_at || null); }
+        applyChat(c);
+        set({ busy: false, screen: chatScreen() });
+      }, function (err) {
+        if (err && err.code === 'age_restricted') return set({ busy: false, notice: { title: UNDER_18, body: '' } });
+        if (err && (err.code === 'validation_error' || err.status === 422)) {
+          return set({ busy: false, notice: { title: 'Check your name and date of birth.', body: 'Then tap Start again.' } });
+        }
+        trouble(err);
+      });
+    }
+
+    function editDraft(text) {
+      s.draft = String(text == null ? '' : text).slice(0, CHAT_MAX);
+    }
+
+    function newId() {
+      if (env.uuid) return env.uuid();
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) {
+        var r = (Math.random() * 16) | 0;
+        return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+      });
+    }
+
+    function sendChat(text) {
+      if (s.busy) return Promise.resolve();
+      text = String(text == null ? s.draft : text).trim().slice(0, CHAT_MAX);
+      if (!text) return Promise.resolve(set({ notice: { title: 'Say a little first.', body: 'Even a sentence is enough. Oliver is listening.' } }));
+      s.draft = text;
+      set({ busy: true, notice: null });
+      return api('POST', '/guest/fight-chat/messages', { text: text, client_msg_id: newId() }, true).then(function (c) {
+        s.draft = '';
+        applyChat(c);
+        pollSince = null;
+        set({ busy: false, screen: chatScreen() });
+        schedulePoll();
+      }, function (err) {
+        s.busy = false;
+        chatTrouble(err);
+      });
+    }
+
+    // While Oliver is writing: every 1.5 s, for at most 45 s, paused while the page is hidden.
+    function schedulePoll(delay) {
+      if (pollTimer) { cancel(pollTimer); pollTimer = null; }
+      if (!s.chat || !s.chat.oliver_writing) { pollSince = null; return; }
+      if (pollSince == null) pollSince = now();
+      if (now() - pollSince > POLL_MAX_MS) { pollSince = null; return; }
+      pollTimer = later(function () { pollTimer = null; pollOnce(); }, delay || POLL_MS);
+    }
+    function pollOnce() {
+      if (env.isHidden && env.isHidden()) return schedulePoll();
+      return api('GET', '/guest/fight-chat', undefined, true).then(function (c) {
+        applyChat(c);
+        set({ screen: s.screen === 'chat' || s.screen === 'limit' ? chatScreen() : s.screen });
+        schedulePoll();
+      }, function (err) {
+        if (err && err.code === 'rate_limited') return schedulePoll((err.retryAfter || 5) * 1000);
+        if (isTransient(err)) return schedulePoll(POLL_MS * 2);
+        chatTrouble(err);
+      });
+    }
+    // The page came back into view: pick up anything Oliver said meanwhile.
+    function resumeChat() {
+      if ((s.screen === 'chat' || s.screen === 'limit') && !pollTimer) {
+        pollSince = null;
+        return pollOnce();
+      }
+      return Promise.resolve();
+    }
+
+    function saveEmail(email) {
+      email = String(email == null ? '' : email).trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return Promise.resolve(set({ notice: { title: "That email doesn't look right.", body: 'Check it and try again.' } }));
+      }
+      set({ busy: true, notice: null });
+      return api('PUT', '/guest/fight-chat/email', { email: email }, true).then(function () {
+        if (s.chat) s.chat.email_saved = true;
+        set({ busy: false });
+      }, function (err) {
+        if (err && err.status === 422) return set({ busy: false, notice: { title: "That email doesn't look right.", body: 'Check it and try again.' } });
+        chatTrouble(err);
+      });
+    }
+
+    function confirmDeleteChat() {
+      stopTimers();
+      set({ busy: true, notice: null });
+      return api('DELETE', '/guest/fight-chat', undefined, true).then(function () {
+        writeToken(null);
+        markGone('chat_deleted');
+        s.chat = null;
+        s.draft = '';
+        set({ busy: false, screen: 'chatDeleted', confirmDelete: false });
+      }, chatTrouble);
     }
 
     // ---- fight path ----
@@ -573,6 +796,7 @@
 
     function retry() {
       if (s.screen === 'error' || s.screen === 'loading') return start();
+      if (s.chat && (s.screen === 'chat' || s.screen === 'limit')) return loadChat();
       if (s.gameId && !s.fight) return loadGame();
       set({ notice: null });
       return Promise.resolve();
@@ -598,6 +822,13 @@
       currentQuestion: currentQuestion,
       retry: retry,
       mintClaimCode: mintClaimCode,
+      submitGate: submitGate,
+      editDraft: editDraft,
+      sendChat: sendChat,
+      loadChat: loadChat,
+      resumeChat: resumeChat,
+      saveEmail: saveEmail,
+      confirmDeleteChat: confirmDeleteChat,
     };
   }
 
@@ -607,6 +838,10 @@
     apiBaseFrom: apiBaseFrom,
     errorCopy: errorCopy,
     cleanName: cleanName,
+    chatDeepLink: chatDeepLink,
+    androidIntentUrl: androidIntentUrl,
+    platformOf: platformOf,
+    UNDER_18: UNDER_18,
     PROMISES_INTRO: PROMISES_INTRO,
     PROMISES: PROMISES,
     HALF_HEARD: HALF_HEARD,
@@ -761,11 +996,11 @@
     );
   }
 
-  function codeCard(st) {
-    return el('div.card.lavender',
-      el('p.small', { text: 'Your code' }),
-      el('p.code', { text: st.code }),
-      el('p.small', { text: 'Open the app, tap Join and type this. Whatever you did here comes with you.' }),
+  // Founder 1.7.4.x change 2: invites go by link only. The page never shows the invite code or asks
+  // anyone to type it; once the app is on this phone, Open in the app hands the link over.
+  function nextStepCard(st) {
+    return el('div.card.lavender', { 'data-testid': 'next-step' },
+      el('p.small', { text: 'Once the app is on this phone, come back to this page and tap Open in the app. Whatever you did here comes with you.' }),
       st.claimCode ? el('p.small', { text: 'Your claim code' }) : null,
       st.claimCode ? el('p.code', { text: spacedClaim(st.claimCode), 'data-testid': 'claim-code' }) : null,
       st.claimCode ? el('p.small', { text: 'The app asks for it when you join. It works for a day; open this link again on this phone for a fresh one.' }) : null
@@ -780,14 +1015,17 @@
     if (appState.known) {
       openRow = el('a.btn.lemon', { href: schemeUrl(), text: 'Open in the app', on: { click: function (e) { e.preventDefault(); tryOpenApp(); } } });
     } else if (appState.missing) {
-      openRow = el('p.small', { text: "Looks like the app isn't on this phone yet. Get it, then use the code below." });
+      openRow = el('div', null,
+        el('p.small', { text: "Looks like the app isn't on this phone yet. Get it, then come back here and tap Open in the app." }),
+        el('a.btn.lemon', { href: schemeUrl(), text: 'Open in the app', on: { click: function (e) { e.preventDefault(); tryOpenApp(); } } })
+      );
     } else {
       openRow = el('button.link', { type: 'button', text: 'I already have the app', on: { click: tryOpenApp } });
     }
     return [
       links.length ? el('div.btns', null, links) : el('p.small', { text: 'Search for Cuddle Pop in the App Store or Google Play.' }),
       openRow,
-      codeCard(st),
+      nextStepCard(st),
     ];
   }
 
@@ -821,6 +1059,94 @@
 
   var textarea = null; // kept across renders so typing never loses focus or the caret
 
+  // ADR 0041: the chat's inputs are built once per visit to their screen and re-used across
+  // renders (a poll re-renders the chat), so typing never loses what was typed or the focus.
+  var gateInputs = null;
+  var composer = null;
+  var emailInput = null;
+
+  function gateFields(st) {
+    if (!gateInputs) {
+      gateInputs = {
+        name: el('input', { id: 'gate-name', type: 'text', maxLength: 40, autocomplete: 'given-name', value: st.you || '' }),
+        dob: el('input', { id: 'gate-dob', type: 'date', autocomplete: 'bday' }),
+        terms: el('input', { id: 'gate-terms', type: 'checkbox' }),
+      };
+    }
+    return gateInputs;
+  }
+
+  function chatComposer(st) {
+    if (!composer) {
+      composer = el('textarea', {
+        id: 'chat-text', maxLength: 2000, placeholder: 'Tell Oliver what happened',
+        'aria-label': 'Your message', on: { input: function (e) { app.editDraft(e.target.value); } },
+      });
+    }
+    if (!st.busy && !st.draft && composer.value) composer.value = '';
+    return composer;
+  }
+
+  function bubble(m, st) {
+    var mine = m.from === 'you';
+    return el('li.bubble.' + (mine ? 'you' : 'oliver'), null,
+      el('span.who', { text: mine ? (st.you || 'You') : 'Oliver' }),
+      el('p.said', { text: m.text }),
+      m.kept_private ? el('span.private', { text: 'Only you can see this' }) : null
+    );
+  }
+
+  function downloadBlock(st) {
+    var c = st.chat || {};
+    var dl = c.download || {};
+    var claim = st.claimCode;
+    var out = [];
+    if (st.platform === 'android') {
+      if (dl.android_url) {
+        out.push(el('a.btn.primary', { href: androidIntentUrl(st.code, claim, dl.android_url), rel: 'noopener', text: 'Get the app' }));
+      }
+      out.push(el('a.btn', { href: androidIntentUrl(st.code, claim, location.href), text: "I've installed it, open the app" }));
+    } else if (st.platform === 'ios') {
+      if (dl.ios_url) {
+        out.push(el('a.btn.primary', { href: dl.ios_url, rel: 'noopener', text: 'Get the app' }));
+        out.push(el('button.btn', { type: 'button', text: "I've installed it, open the app", on: { click: tryOpenApp } }));
+      } else {
+        out.push(el('p.lede', { text: "The iPhone app is coming soon. Leave your email, and when you sign up with it you'll land right back in this chat." }));
+      }
+    } else {
+      out.push(el('p.lede', { text: 'Open this page on your phone to get the app.' }));
+      if (dl.android_url) out.push(el('a.btn', { href: dl.android_url, rel: 'noopener', text: 'Android app' }));
+      if (dl.ios_url) out.push(el('a.btn', { href: dl.ios_url, rel: 'noopener', text: 'iPhone app' }));
+    }
+    return el('div.btns', null, out);
+  }
+
+  function emailBlock(st) {
+    var c = st.chat || {};
+    if (c.email_saved) return el('p.small', { role: 'status', text: "Saved. Sign up with this email and you're in." });
+    if (!emailInput) emailInput = el('input', { id: 'chat-email', type: 'email', maxLength: 254, autocomplete: 'email' });
+    return el('div.card.lavender',
+      el('label', { htmlFor: 'chat-email', text: 'Your email (optional)' }),
+      emailInput,
+      el('p.small', { text: 'We never send you anything. It only brings you back here when you sign up.' }),
+      el('button.btn', { type: 'button', text: 'Save my email', disabled: st.busy, on: { click: function () { app.saveEmail(emailInput.value); } } })
+    );
+  }
+
+  function deleteChatBlock(st) {
+    var them = st.name || 'They';
+    if (!st.confirmDelete) {
+      return el('button.link.danger', { type: 'button', text: 'Delete what I wrote', disabled: st.busy, on: { click: app.askDelete } });
+    }
+    return el('div.card.peach', { role: 'group', 'aria-label': 'Confirm delete' },
+      el('p.promise-intro', { text: 'Delete everything you wrote here? ' + them + " won't see it any more." }),
+      el('div.btns.row',
+        el('button.btn.danger', { type: 'button', text: 'Delete it', disabled: st.busy, on: { click: app.confirmDeleteChat } }),
+        el('button.btn', { type: 'button', text: 'Keep it', disabled: st.busy, on: { click: app.cancelDelete } })
+      )
+    );
+  }
+
   function saveLabel(st) {
     switch (st.saveState) {
       case 'saving': return 'Saving…';
@@ -833,6 +1159,83 @@
   }
 
   var screens = {
+    // ---- "Had a fight" chat (ADR 0041) ----
+    gate: function (st) {
+      var them = st.name || 'They';
+      var f = gateFields(st);
+      return [
+        el('p.eyebrow', { text: them + ' asked Oliver to hear your side' }),
+        el('h1.title', null, 'Tell ', el('span.hl', { text: 'your side' })),
+        el('p.lede', { text: them + ' can read what you write here. Oliver never shows you what ' + them + ' said in private.' }),
+        el('label', { htmlFor: 'gate-name', text: 'Your first name' }), f.name,
+        el('label', { htmlFor: 'gate-dob', text: 'Your date of birth' }), f.dob,
+        el('label.check', null, f.terms, ' I’m 18 or over and I agree to the ',
+          el('a', { href: '/terms/', target: '_blank', rel: 'noopener', text: 'Terms' }), ' and the ',
+          el('a', { href: '/privacy/', target: '_blank', rel: 'noopener', text: 'Privacy Policy' }), '.'),
+        notice(st),
+        el('div.btns', null, el('button.btn.primary', { type: 'button', text: 'Start', disabled: st.busy, on: { click: function () { app.submitGate(f.name.value, f.dob.value, f.terms.checked); } } })),
+        el('p.small', { text: 'No app, no account.' }),
+      ];
+    },
+
+    chat: function (st) {
+      var c = st.chat || { messages: [] };
+      var them = st.name || 'They';
+      var box = chatComposer(st);
+      return [
+        el('p.eyebrow', { text: them + ' can read this chat' }),
+        el('h1.title', null, el('span.hl', { text: 'Oliver' })),
+        el('ul.chat', { 'aria-live': 'polite' }, (c.messages || []).map(function (m) { return bubble(m, st); })),
+        c.oliver_writing ? el('p.small.reading', { role: 'status', text: 'Oliver is writing…' }) : null,
+        c.messages_left <= 3 ? el('p.small', { text: c.messages_left + ' messages left here. The app has no limit.' }) : null,
+        box,
+        notice(st),
+        el('div.btns', null, el('button.btn.primary', { type: 'button', text: 'Send', disabled: st.busy, on: { click: function () { app.sendChat(box.value); } } })),
+        deleteChatBlock(st),
+      ];
+    },
+
+    limit: function (st) {
+      var c = st.chat || { messages: [] };
+      var them = st.name || 'them';
+      return [
+        el('p.eyebrow', { text: 'Your side is in' }),
+        el('h1.title', null, 'Thanks for telling ', el('span.hl', { text: 'your side' })),
+        el('ul.chat', null, (c.messages || []).map(function (m) { return bubble(m, st); })),
+        el('p.lede', { text: 'To keep talking with Oliver and ' + them + ', get the app. It opens right back in this chat.' }),
+        downloadBlock(st),
+        emailBlock(st),
+        notice(st),
+        deleteChatBlock(st),
+      ];
+    },
+
+    joined: function (st) {
+      return [
+        el('p.eyebrow', { text: 'This link is closed' }),
+        el('h1.title', { text: 'They’re already in the app.' }),
+        el('p.lede', { text: (st.name || 'They') + ' and their partner are both in Cuddle Pop now, so this link stopped working. If that was you, open the app: the chat is there.' }),
+        el('a.link', { href: '/', text: 'What is Cuddle Pop?' }),
+      ];
+    },
+
+    linkClosed: function (st) {
+      return [
+        el('p.eyebrow', { text: 'This link is closed' }),
+        el('h1.title', { text: 'This link was replaced or stopped.' }),
+        el('p.lede', { text: 'Ask ' + (st.name || 'them') + ' to send it again. Each new link works for one person.' }),
+        el('a.link', { href: '/', text: 'What is Cuddle Pop?' }),
+      ];
+    },
+
+    chatDeleted: function () {
+      return [
+        el('p.eyebrow', { text: 'Deleted' }),
+        el('h1.title', { text: 'Done. What you wrote is gone.' }),
+        el('a.link', { href: '/', text: 'What is Cuddle Pop?' }),
+      ];
+    },
+
     loading: function () {
       return [el('p.eyebrow', { text: 'One sec' }), el('h1.title', { text: 'Getting Cuddle Pop…' })];
     },
@@ -1066,6 +1469,8 @@
 
   function render(st) {
     syncOpenButton(st);
+    var typing = composer && doc.activeElement === composer;
+    var caret = typing ? composer.selectionStart : null;
     if (st.screen === 'side' && lastScreen === 'side' && sideView) return patchSide(st);
     sideView = null;
     var make = screens[st.screen] || screens.loading;
@@ -1084,6 +1489,13 @@
     }
     lastKey = key;
     if (st.screen !== 'side') textarea = null;
+    if (st.screen !== 'gate') gateInputs = null;
+    if (st.screen !== 'chat') composer = null;
+    if (st.screen !== 'limit') emailInput = null;
+    if (typing && composer && st.screen === 'chat') {
+      composer.focus({ preventScroll: true });
+      if (caret != null && composer.setSelectionRange) composer.setSelectionRange(caret, caret);
+    }
     if (lastScreen !== st.screen) {
       lastScreen = st.screen;
       window.scrollTo(0, 0);
@@ -1101,7 +1513,15 @@
     code: parseCode(location),
     storage: store,
     onChange: render,
+    platform: platformOf(navigator.userAgent, (navigator.maxTouchPoints || 0) > 1),
+    locale: function () { return navigator.language || ''; },
+    timezone: function () {
+      try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
+    },
+    isHidden: function () { return !!doc.hidden; },
+    uuid: window.crypto && window.crypto.randomUUID ? function () { return window.crypto.randomUUID(); } : null,
   });
+  doc.addEventListener('visibilitychange', function () { if (!doc.hidden && app) app.resumeChat(); });
   // Save whatever is typed if they leave mid-sentence.
   window.addEventListener('pagehide', function () { if (app.state().screen === 'side') app.saveSide(); });
   app.start();
