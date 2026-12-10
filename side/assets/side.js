@@ -35,8 +35,27 @@
   var CHAT_MAX = 2000;
   var POLL_MS = 1500;
   var POLL_MAX_MS = 45000;
+  // 1.7.5.2: a shared chat keeps polling while it is open, since the inviter's lines
+  // can arrive any time: gently while the page is visible, a slow tick (no fetch) while hidden,
+  // and backing off on errors.
+  // Idle back-off: 4 s while the chat is active, 20 s once nothing new arrived and nothing was
+  // typed for 2 minutes (a new line, typing or coming back resets it), and no polling at all once
+  // the guest's session has ended (ends_at).
+  var POLL_SHARED_MS = 4000;
+  var POLL_IDLE_AFTER_MS = 120000;
+  var POLL_IDLE_MS = 20000;
+  var POLL_HIDDEN_MS = 20000;
+  var POLL_ERR_MAX_MS = 60000;
   var ANDROID_PACKAGE = 'app.cuddlepop.mobile';
   var UNDER_18 = 'Cuddle Pop is for adults 18 and over.';
+  var ADULT_NEEDED = "Tick the box to say you're 18 or over.";
+  // The "Get the app" bar (always visible on the chat's screens) and the cap screen's block.
+  var APP_LEAD = 'Get the app and this chat comes with you, with no limit.';
+  var IOS_SOON = 'The iPhone app is coming soon.';
+  var IOS_SOON_LONG = "The iPhone app is coming soon. Leave your email, and when you sign up with it you'll land right back in this chat.";
+  var IOS_SAVED = 'Your email is saved. Sign up with it when the iPhone app is out.';
+  var DESKTOP_LEAD = 'Open this page on your phone to get the app.';
+  var OPEN_INSTALLED = "I've installed it, open the app";
 
   // The app link the guest carries into the app: the same 6-character code plus the claim code.
   function chatDeepLink(code, claim) {
@@ -48,6 +67,39 @@
       '#Intent;scheme=cuddlepop;package=' + ANDROID_PACKAGE +
       (fallback ? ';S.browser_fallback_url=' + encodeURIComponent(fallback) : '') + ';end';
   }
+  // What the "Get the app" bar and the cap screen offer, as data (no DOM), so node can check it.
+  // o: {code, claim, download: {android_url, ios_url}, platform, pageUrl, emailSaved}.
+  // Before the gate there is no guest token, so no claim code: the app link carries the code only.
+  // actions: {id: 'get'|'open'|'email'|'android'|'ios', text, href?, primary?, scheme?}
+  function appCta(o) {
+    o = o || {};
+    var dl = o.download || {};
+    var apk = dl.android_url || null;
+    var ios = dl.ios_url || null;
+    var deep = chatDeepLink(o.code, o.claim);
+    var m = { platform: o.platform || 'desktop', deepLink: deep, apk: apk, ios: ios, lead: APP_LEAD, actions: [] };
+    if (m.platform === 'android') {
+      // Opens the app when it is there, else downloads the newest tester APK.
+      if (apk) m.actions.push({ id: 'get', text: 'Get the app', href: androidIntentUrl(o.code, o.claim, apk), primary: true });
+      m.actions.push({ id: 'open', text: OPEN_INSTALLED, href: androidIntentUrl(o.code, o.claim, o.pageUrl || null), scheme: deep });
+    } else if (m.platform === 'ios') {
+      if (ios) {
+        m.actions.push({ id: 'get', text: 'Get the app', href: ios, primary: true });
+        m.actions.push({ id: 'open', text: OPEN_INSTALLED, href: deep, scheme: deep });
+      } else if (o.emailSaved) {
+        m.lead = IOS_SAVED;
+      } else {
+        m.lead = IOS_SOON;
+        m.actions.push({ id: 'email', text: 'Leave your email', primary: true });
+      }
+    } else {
+      m.lead = DESKTOP_LEAD;
+      if (apk) m.actions.push({ id: 'android', text: 'Android app', href: apk });
+      if (ios) m.actions.push({ id: 'ios', text: 'iPhone app', href: ios });
+    }
+    return m;
+  }
+
   function platformOf(ua, touch) {
     ua = String(ua || '');
     if (/Android/i.test(ua)) return 'android';
@@ -245,10 +297,15 @@
       chat: null,
       draft: '',
       platform: env.platform || 'desktop',
+      download: null, // {android_url, ios_url}: from the peek, then from the chat
+      emailOpen: false, // iPhone without an app yet: the bar opened the email path
     };
     var chatKey = 'cp_guest_chat_' + code; // '1' once this phone started a "Had a fight" chat
     var pollTimer = null;
     var pollSince = null;
+    var pollBusy = false; // a poll's fetch is in flight
+    var pollErrors = 0;
+    var lastActive = null; // when the shared chat last had a new line or the guest typed
     var claimRequested = false;
 
     function emit() {
@@ -468,6 +525,7 @@
         s.name = cleanName(p.inviter_first_name);
         s.you = cleanName(p.your_name);
         s.expiresAt = p.expires_at || null;
+        if (p.download) s.download = p.download;
         if (p.status === 'joined') return set({ screen: 'joined', busy: false });
         if (p.status === 'closed') return set({ screen: 'linkClosed', busy: false });
         if (p.status === 'started') return fail(new ApiFailure(409, 'invite_used'));
@@ -486,9 +544,26 @@
       }, function () { fail(err); });
     }
 
+    function newestId(c) {
+      var m = c && c.messages;
+      return m && m.length ? m[m.length - 1].id : null;
+    }
+    function markActive() {
+      lastActive = now();
+    }
+    function pollIdle() {
+      return lastActive != null && now() - lastActive >= POLL_IDLE_AFTER_MS;
+    }
+    // The guest's session is over (24 hours after the gate): nothing more to fetch.
+    function sessionEnded() {
+      var end = s.chat && s.chat.ends_at ? Date.parse(s.chat.ends_at) : NaN;
+      return !isNaN(end) && now() >= end;
+    }
     function applyChat(c) {
       if (!c) return;
+      if (lastActive == null || newestId(c) !== newestId(s.chat)) markActive();
       s.chat = c;
+      if (c.download) s.download = c.download;
       if (c.inviter_first_name) s.name = cleanName(c.inviter_first_name);
       if (c.your_first_name) s.you = cleanName(c.your_first_name);
       markChat();
@@ -520,24 +595,26 @@
       return env.timezone ? String(env.timezone()).slice(0, 64) : null;
     }
 
-    // The gate's Start: the only call that makes this link's guest session.
-    function submitGate(firstName, dob, accepted) {
+    // The gate's Start: the only call that makes this link's guest session. Age is one tap,
+    // "I'm 18 or over" (CLAUDE.md rule 6: a fact the person gives), sent as adult: true; the page
+    // never asks for or sends a date of birth any more (1.7.5.2).
+    function submitGate(firstName, adult, accepted) {
       if (s.busy) return Promise.resolve();
       firstName = String(firstName == null ? '' : firstName).trim().slice(0, 40);
-      dob = String(dob == null ? '' : dob).trim();
       if (!firstName) return Promise.resolve(set({ notice: { title: 'Add your first name.', body: 'Oliver uses it to talk to you.' } }));
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return Promise.resolve(set({ notice: { title: 'Add your date of birth.', body: UNDER_18 } }));
-      if (!accepted) return Promise.resolve(set({ notice: { title: 'Tick the box to go on.', body: "It says you're 18 or over and agree to the Terms and the Privacy Policy." } }));
+      if (adult !== true) return Promise.resolve(set({ notice: { title: ADULT_NEEDED, body: UNDER_18 } }));
+      if (!accepted) return Promise.resolve(set({ notice: { title: 'Tick the box to go on.', body: 'It says you agree to the Terms and the Privacy Policy.' } }));
       set({ busy: true, notice: null });
-      var body = { first_name: firstName, date_of_birth: dob, accept_terms: true, locale: localeOf(), timezone: zoneOf() };
+      var body = { first_name: firstName, adult: true, accept_terms: true, locale: localeOf(), timezone: zoneOf() };
       return api('POST', '/invites/' + encodeURIComponent(code) + '/fight-chat', body, !!readToken()).then(function (c) {
         if (c && c.guest_token) { s.token = c.guest_token; writeToken(c.guest_token, c.ends_at || null); }
         applyChat(c);
         set({ busy: false, screen: chatScreen() });
+        schedulePoll();
       }, function (err) {
         if (err && err.code === 'age_restricted') return set({ busy: false, notice: { title: UNDER_18, body: '' } });
         if (err && (err.code === 'validation_error' || err.status === 422)) {
-          return set({ busy: false, notice: { title: 'Check your name and date of birth.', body: 'Then tap Start again.' } });
+          return set({ busy: false, notice: { title: 'Check your name and the two boxes.', body: 'Then tap Start again.' } });
         }
         trouble(err);
       });
@@ -545,6 +622,10 @@
 
     function editDraft(text) {
       s.draft = String(text == null ? '' : text).slice(0, CHAT_MAX);
+      // Typing wakes an idle poll (only then: a timer reset on every key would never fire).
+      var wasIdle = pollIdle();
+      markActive();
+      if (wasIdle && pollTimer) schedulePoll();
     }
 
     function newId() {
@@ -573,33 +654,72 @@
       });
     }
 
-    // While Oliver is writing: every 1.5 s, for at most 45 s, paused while the page is hidden.
+    function chatOpen() {
+      return s.screen === 'chat' || s.screen === 'limit';
+    }
+    // While Oliver is writing: every 1.5 s, for at most 45 s. A shared chat (1.7.5.2) then keeps
+    // a gentle poll going while it is open, because the inviter can write at any time: 4 s while
+    // active, 20 s after 2 quiet minutes, none once the session ended. An older, unshared chat
+    // stops once Oliver is done, as before.
     function schedulePoll(delay) {
       if (pollTimer) { cancel(pollTimer); pollTimer = null; }
-      if (!s.chat || !s.chat.oliver_writing) { pollSince = null; return; }
-      if (pollSince == null) pollSince = now();
-      if (now() - pollSince > POLL_MAX_MS) { pollSince = null; return; }
-      pollTimer = later(function () { pollTimer = null; pollOnce(); }, delay || POLL_MS);
+      if (!s.chat) { pollSince = null; return; }
+      var shared = !!s.chat.shared && chatOpen();
+      if (s.chat.oliver_writing) {
+        if (pollSince == null) pollSince = now();
+        if (now() - pollSince <= POLL_MAX_MS) {
+          pollTimer = later(function () { pollTimer = null; pollOnce(); }, delay || POLL_MS);
+          return;
+        }
+        if (!shared) { pollSince = null; return; }
+      } else {
+        pollSince = null;
+      }
+      if (!shared || sessionEnded()) return;
+      var hidden = env.isHidden && env.isHidden();
+      var wait = hidden ? POLL_HIDDEN_MS : pollIdle() ? POLL_IDLE_MS : POLL_SHARED_MS;
+      pollTimer = later(function () { pollTimer = null; pollOnce(); }, delay || wait);
     }
     function pollOnce() {
-      if (env.isHidden && env.isHidden()) return schedulePoll();
+      if (pollBusy) return Promise.resolve();
+      if (env.isHidden && env.isHidden()) return Promise.resolve(schedulePoll());
+      pollBusy = true;
       return api('GET', '/guest/fight-chat', undefined, true).then(function (c) {
-        applyChat(c);
-        set({ screen: s.screen === 'chat' || s.screen === 'limit' ? chatScreen() : s.screen });
+        pollBusy = false;
+        pollErrors = 0;
+        if (!chatOpen()) return; // left the chat meanwhile (deleted, ended): drop the answer
+        // Nothing new: no re-render, so a tap on the page is never cut short by a poll.
+        var same = false;
+        try { same = !!c && JSON.stringify(c) === JSON.stringify(s.chat); } catch (e) { same = false; }
+        if (!same) {
+          applyChat(c);
+          set({ screen: chatOpen() ? chatScreen() : s.screen });
+        }
         schedulePoll();
       }, function (err) {
+        pollBusy = false;
         if (err && err.code === 'rate_limited') return schedulePoll((err.retryAfter || 5) * 1000);
-        if (isTransient(err)) return schedulePoll(POLL_MS * 2);
+        if (isTransient(err)) {
+          pollErrors += 1;
+          return schedulePoll(Math.min(POLL_ERR_MAX_MS, POLL_MS * 2 * Math.pow(2, pollErrors - 1)));
+        }
         chatTrouble(err);
       });
     }
-    // The page came back into view: pick up anything Oliver said meanwhile.
+    // The page came back into view: pick up anything said meanwhile.
     function resumeChat() {
-      if ((s.screen === 'chat' || s.screen === 'limit') && !pollTimer) {
-        pollSince = null;
+      if (chatOpen() && s.chat && !pollBusy) {
+        markActive(); // back in view: active again, so the next polls are quick
+        // No timer running (an older chat that went quiet): a fresh 45 s window, as before.
+        if (pollTimer) { cancel(pollTimer); pollTimer = null; } else pollSince = null;
         return pollOnce();
       }
       return Promise.resolve();
+    }
+
+    // iPhone with no app yet: the bar's "Leave your email" opens the email path on this screen.
+    function openEmail() {
+      set({ emailOpen: true, notice: null });
     }
 
     function saveEmail(email) {
@@ -828,6 +948,7 @@
       loadChat: loadChat,
       resumeChat: resumeChat,
       saveEmail: saveEmail,
+      openEmail: openEmail,
       confirmDeleteChat: confirmDeleteChat,
     };
   }
@@ -840,8 +961,10 @@
     cleanName: cleanName,
     chatDeepLink: chatDeepLink,
     androidIntentUrl: androidIntentUrl,
+    appCta: appCta,
     platformOf: platformOf,
     UNDER_18: UNDER_18,
+    ADULT_NEEDED: ADULT_NEEDED,
     PROMISES_INTRO: PROMISES_INTRO,
     PROMISES: PROMISES,
     HALF_HEARD: HALF_HEARD,
@@ -923,6 +1046,18 @@
   var app;
   var appEl = doc.getElementById('app');
   var openBtn = doc.getElementById('open-app');
+  // The "Get the app" bar (1.7.5.2): always there on the chat's screens, from the gate to the cap.
+  var barEl = doc.getElementById('get-app');
+  if (!barEl) {
+    barEl = doc.createElement('aside');
+    barEl.id = 'get-app';
+    barEl.className = 'appbar';
+    barEl.setAttribute('aria-label', 'Get the app');
+    barEl.hidden = true;
+    doc.body.appendChild(barEl);
+  }
+  var BAR_SCREENS = { gate: true, chat: true, limit: true };
+  var barKey = null;
   var lastScreen = null;
   var lastKey = null;
   var sectionEl = null;
@@ -974,6 +1109,27 @@
     navigator.getInstalledRelatedApps().then(function (apps) {
       if (apps && apps.length) { rememberApp(); if (app) render(app.state()); }
     }).catch(function () { /* unsupported */ });
+  }
+
+  // Rebuilt only when what it offers changes (a claim code arrives), so a poll never swaps a
+  // button out from under a tap.
+  function syncAppBar(st) {
+    if (!BAR_SCREENS[st.screen]) {
+      barEl.hidden = true;
+      barKey = null;
+      return;
+    }
+    var m = ctaFor(st);
+    var key = JSON.stringify(m);
+    barEl.hidden = false;
+    if (key === barKey) return;
+    barKey = key;
+    var kids = [
+      el('p.appbar-lead', { text: m.lead }),
+      m.actions.length ? el('div.appbar-actions', null, m.actions.map(function (a) { return ctaAction(a, '.btn.sm'); })) : null,
+    ].filter(Boolean);
+    if (barEl.replaceChildren) barEl.replaceChildren.apply(barEl, kids);
+    else { barEl.textContent = ''; kids.forEach(function (k) { barEl.appendChild(k); }); }
   }
 
   function notice(st) {
@@ -1069,8 +1225,8 @@
     if (!gateInputs) {
       gateInputs = {
         name: el('input', { id: 'gate-name', type: 'text', maxLength: 40, autocomplete: 'given-name', value: st.you || '' }),
-        dob: el('input', { id: 'gate-dob', type: 'date', autocomplete: 'bday' }),
-        terms: el('input', { id: 'gate-terms', type: 'checkbox' }),
+        adult: el('input', { id: 'gate-adult', type: 'checkbox', required: true }),
+        terms: el('input', { id: 'gate-terms', type: 'checkbox', required: true }),
       };
     }
     return gateInputs;
@@ -1087,37 +1243,50 @@
     return composer;
   }
 
+  // A shared chat (1.7.5.2) also carries the inviter's own lines (from: 'partner'), labelled
+  // with their first name and drawn apart from Oliver's and the guest's.
   function bubble(m, st) {
-    var mine = m.from === 'you';
-    return el('li.bubble.' + (mine ? 'you' : 'oliver'), null,
-      el('span.who', { text: mine ? (st.you || 'You') : 'Oliver' }),
+    var kind = m.from === 'you' ? 'you' : m.from === 'partner' ? 'partner' : 'oliver';
+    var who = kind === 'you' ? (st.you || 'You') : kind === 'partner' ? (st.name || 'Your partner') : 'Oliver';
+    return el('li.bubble.' + kind, null,
+      el('span.who', { text: who }),
       el('p.said', { text: m.text }),
       m.kept_private ? el('span.private', { text: 'Only you can see this' }) : null
     );
   }
 
-  function downloadBlock(st) {
-    var c = st.chat || {};
-    var dl = c.download || {};
-    var claim = st.claimCode;
-    var out = [];
-    if (st.platform === 'android') {
-      if (dl.android_url) {
-        out.push(el('a.btn.primary', { href: androidIntentUrl(st.code, claim, dl.android_url), rel: 'noopener', text: 'Get the app' }));
-      }
-      out.push(el('a.btn', { href: androidIntentUrl(st.code, claim, location.href), text: "I've installed it, open the app" }));
-    } else if (st.platform === 'ios') {
-      if (dl.ios_url) {
-        out.push(el('a.btn.primary', { href: dl.ios_url, rel: 'noopener', text: 'Get the app' }));
-        out.push(el('button.btn', { type: 'button', text: "I've installed it, open the app", on: { click: tryOpenApp } }));
-      } else {
-        out.push(el('p.lede', { text: "The iPhone app is coming soon. Leave your email, and when you sign up with it you'll land right back in this chat." }));
-      }
-    } else {
-      out.push(el('p.lede', { text: 'Open this page on your phone to get the app.' }));
-      if (dl.android_url) out.push(el('a.btn', { href: dl.android_url, rel: 'noopener', text: 'Android app' }));
-      if (dl.ios_url) out.push(el('a.btn', { href: dl.ios_url, rel: 'noopener', text: 'iPhone app' }));
+  function ctaFor(st) {
+    return appCta({
+      code: st.code, claim: st.claimCode, download: st.download, platform: st.platform,
+      pageUrl: location.href, emailSaved: !!(st.chat && st.chat.email_saved),
+    });
+  }
+
+  // One action of appCta() as a link or a button (shared by the bar and the cap screen).
+  function ctaAction(a, cls) {
+    var c = cls + (a.primary ? '.primary' : '');
+    if (a.id === 'email') return el('button' + c, { type: 'button', text: a.text, on: { click: openEmailPath } });
+    // iPhone: a hidden-iframe try, so a missing app never shows Safari's "cannot open" dialog.
+    if (a.id === 'open' && !/^intent:/.test(a.href)) {
+      return el('button' + c, { type: 'button', text: a.text, on: { click: tryOpenApp } });
     }
+    return el('a' + c, { href: a.href, rel: 'noopener', text: a.text });
+  }
+
+  function openEmailPath() {
+    app.openEmail();
+    var target = doc.getElementById('chat-email') || doc.getElementById('email-card');
+    if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (target && target.tagName === 'INPUT' && target.focus) target.focus({ preventScroll: true });
+  }
+
+  function downloadBlock(st) {
+    var m = ctaFor(st);
+    var out = [];
+    if (m.platform === 'ios' && !m.ios) out.push(el('p.lede', { text: IOS_SOON_LONG }));
+    else if (m.platform === 'desktop') out.push(el('p.lede', { text: DESKTOP_LEAD }));
+    // The email card sits right below on the cap screen, so no "Leave your email" button here.
+    m.actions.forEach(function (a) { if (a.id !== 'email') out.push(ctaAction(a, '.btn')); });
     return el('div.btns', null, out);
   }
 
@@ -1125,7 +1294,7 @@
     var c = st.chat || {};
     if (c.email_saved) return el('p.small', { role: 'status', text: "Saved. Sign up with this email and you're in." });
     if (!emailInput) emailInput = el('input', { id: 'chat-email', type: 'email', maxLength: 254, autocomplete: 'email' });
-    return el('div.card.lavender',
+    return el('div.card.lavender', { id: 'email-card' },
       el('label', { htmlFor: 'chat-email', text: 'Your email (optional)' }),
       emailInput,
       el('p.small', { text: 'We never send you anything. It only brings you back here when you sign up.' }),
@@ -1138,8 +1307,14 @@
     if (!st.confirmDelete) {
       return el('button.link.danger', { type: 'button', text: 'Delete what I wrote', disabled: st.busy, on: { click: app.askDelete } });
     }
+    // Shared chat: it takes the guest's lines and Oliver's replies to them; the inviter's own stay.
+    var shared = !!(st.chat && st.chat.shared);
+    var ask = shared
+      ? 'Delete everything you wrote here? Your messages and Oliver’s replies to you go, and ' +
+        (st.name || 'your partner') + ' won’t see them any more. ' + (st.name ? st.name + '’s' : 'Your partner’s') + ' own messages stay.'
+      : 'Delete everything you wrote here? ' + them + " won't see it any more.";
     return el('div.card.peach', { role: 'group', 'aria-label': 'Confirm delete' },
-      el('p.promise-intro', { text: 'Delete everything you wrote here? ' + them + " won't see it any more." }),
+      el('p.promise-intro', { text: ask }),
       el('div.btns.row',
         el('button.btn.danger', { type: 'button', text: 'Delete it', disabled: st.busy, on: { click: app.confirmDeleteChat } }),
         el('button.btn', { type: 'button', text: 'Keep it', disabled: st.busy, on: { click: app.cancelDelete } })
@@ -1163,18 +1338,24 @@
     gate: function (st) {
       var them = st.name || 'They';
       var f = gateFields(st);
+      // True whether or not this link's chat is shared (the peek doesn't say): the inviter reads
+      // what the guest writes either way. Never quotes or hints at what the inviter told Oliver.
       return [
         el('p.eyebrow', { text: them + ' asked Oliver to hear your side' }),
         el('h1.title', null, 'Tell ', el('span.hl', { text: 'your side' })),
-        el('p.lede', { text: them + ' can read what you write here. Oliver never shows you what ' + them + ' said in private.' }),
+        el('p.lede', { text: them + ' will see what you write here, and Oliver hears you both out.' }),
         el('label', { htmlFor: 'gate-name', text: 'Your first name' }), f.name,
-        el('label', { htmlFor: 'gate-dob', text: 'Your date of birth' }), f.dob,
-        el('label.check', null, f.terms, ' I’m 18 or over and I agree to the ',
+        // The label is a flex row: the words go in one span so they wrap as a sentence.
+        el('label.check', null, f.adult, el('span', { text: 'I’m 18 or over' })),
+        el('label.check', null, f.terms, el('span', null, 'I agree to the ',
           el('a', { href: '/terms/', target: '_blank', rel: 'noopener', text: 'Terms' }), ' and the ',
-          el('a', { href: '/privacy/', target: '_blank', rel: 'noopener', text: 'Privacy Policy' }), '.'),
+          el('a', { href: '/privacy/', target: '_blank', rel: 'noopener', text: 'Privacy Policy' }), '.')),
         notice(st),
-        el('div.btns', null, el('button.btn.primary', { type: 'button', text: 'Start', disabled: st.busy, on: { click: function () { app.submitGate(f.name.value, f.dob.value, f.terms.checked); } } })),
+        el('div.btns', null, el('button.btn.primary', { type: 'button', text: 'Start', disabled: st.busy, on: { click: function () { app.submitGate(f.name.value, f.adult.checked === true, f.terms.checked); } } })),
         el('p.small', { text: 'No app, no account.' }),
+        st.emailOpen ? el('div.card.lavender', { id: 'email-card' },
+          el('p.small', { text: IOS_SOON + ' Tap Start first, then you can leave your email in the chat: sign up with it later and you’ll land right back there.' })
+        ) : null,
       ];
     },
 
@@ -1182,15 +1363,19 @@
       var c = st.chat || { messages: [] };
       var them = st.name || 'They';
       var box = chatComposer(st);
+      var who = st.name || 'your partner';
       return [
         el('p.eyebrow', { text: them + ' can read this chat' }),
         el('h1.title', null, el('span.hl', { text: 'Oliver' })),
+        c.shared ? el('p.lede', { 'data-testid': 'shared-intro', text: (st.name || 'Your partner') + ' and Oliver talked first. You can read it all, and ' + who + ' sees what you write.' }) : null,
         el('ul.chat', { 'aria-live': 'polite' }, (c.messages || []).map(function (m) { return bubble(m, st); })),
         c.oliver_writing ? el('p.small.reading', { role: 'status', text: 'Oliver is writing…' }) : null,
         c.messages_left <= 3 ? el('p.small', { text: c.messages_left + ' messages left here. The app has no limit.' }) : null,
         box,
         notice(st),
         el('div.btns', null, el('button.btn.primary', { type: 'button', text: 'Send', disabled: st.busy, on: { click: function () { app.sendChat(box.value); } } })),
+        st.emailOpen ? el('p.lede', { text: IOS_SOON_LONG }) : null,
+        st.emailOpen ? emailBlock(st) : null,
         deleteChatBlock(st),
       ];
     },
@@ -1469,6 +1654,7 @@
 
   function render(st) {
     syncOpenButton(st);
+    syncAppBar(st);
     var typing = composer && doc.activeElement === composer;
     var caret = typing ? composer.selectionStart : null;
     if (st.screen === 'side' && lastScreen === 'side' && sideView) return patchSide(st);
@@ -1491,7 +1677,7 @@
     if (st.screen !== 'side') textarea = null;
     if (st.screen !== 'gate') gateInputs = null;
     if (st.screen !== 'chat') composer = null;
-    if (st.screen !== 'limit') emailInput = null;
+    if (st.screen !== 'limit' && st.screen !== 'chat') emailInput = null;
     if (typing && composer && st.screen === 'chat') {
       composer.focus({ preventScroll: true });
       if (caret != null && composer.setSelectionRange) composer.setSelectionRange(caret, caret);

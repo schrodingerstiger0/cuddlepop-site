@@ -35,10 +35,17 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   min-height: 100vh;
+  min-height: 100dvh;
+  /* A column, so the "Get the app" bar sits at the bottom even when a screen is short. */
+  display: flex;
+  flex-direction: column;
 }
+/* Focusing the composer scrolls it clear of the sticky bar. */
+html { scroll-padding-bottom: 160px; }
 [hidden] { display: none !important; }
 
 .top {
+  width: 100%;
   max-width: 560px;
   margin: 0 auto;
   padding: max(16px, env(safe-area-inset-top)) 20px 0;
@@ -70,6 +77,8 @@ body {
 }
 
 .wrap {
+  width: 100%;
+  flex: 1 0 auto;
   max-width: 560px;
   margin: 0 auto;
   padding: 24px 20px max(48px, env(safe-area-inset-bottom));
@@ -325,3 +334,35 @@ textarea::placeholder { color: var(--muted); }
 .bubble .said { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble .private { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 700; }
 #chat-text { min-height: 96px; margin-top: 14px; }
+.bubble.partner { align-self: flex-start; background: var(--peach); }
+
+/* 1.7.5.2: the "Get the app" bar, always there on the chat's screens. It is the last thing in the
+   page, sticky to the bottom: at the end of the page it sits below the composer, never over it,
+   and it clears the home indicator (safe-area inset). */
+.appbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  gap: 8px;
+  padding: 10px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: var(--butter);
+  border-top: 2px solid var(--ink);
+}
+.appbar-lead { margin: 0; font: 700 14px/1.35 var(--body); color: var(--ink); }
+.appbar-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.btn.sm { min-height: 44px; padding: 8px 12px; font-size: 14px; }
+@media (min-width: 640px) {
+  /* Wide screens: one compact row, lined up with the page column. */
+  .appbar {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding-left: max(20px, calc((100% - 560px) / 2 + 20px));
+    padding-right: max(20px, calc((100% - 560px) / 2 + 20px));
+  }
+  .appbar-actions { grid-auto-columns: auto; }
+}
+@media (max-width: 639px) {
+  /* Typing on a phone: the keyboard takes the space, so the bar steps aside until it closes. */
+  body:has(textarea:focus, input[type="text"]:focus, input[type="email"]:focus) .appbar { display: none; }
+}
