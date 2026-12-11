@@ -8,7 +8,12 @@
        address withheld from public pages). No placeholders remain. No tracking script on this page.
        Updated 2026-11-30: added "Matching (not open yet)" for the singles-only "Match me when it opens"
        switch (city, who you'd like to meet, two switches; counts by city only; nothing matched or shared),
-       and matching preferences in the data and retention lists. The two promise sentences are the app's own. -->
+       and matching preferences in the data and retention lists. The two promise sentences are the app's own.
+       Updated 2026-12-12 (ADR 0047): Sarvam AI named as the processor for speech-to-text (dictation, voice
+       notes) and text-to-speech ("Listen"); dictation recordings and spoken copies added to the data,
+       protection and retention lists; Deepgram's "not switched on" line narrowed to its fallback role.
+       Sarvam's location sentence follows its own terms (sarvam.ai/terms-of-service §8.2, effective
+       2026-07-29): stored and processed in India, may be transferred where it and its providers operate. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#FCF9F4">
@@ -41,7 +46,7 @@
   <header class="top"><a href="/">Cuddle Pop</a></header>
   <main class="legal">
     <h1>Privacy policy</h1>
-    <p class="meta">Last updated: 30 November 2026</p>
+    <p class="meta">Last updated: 12 December 2026</p>
 
     <div class="card">
       <p><strong>The short version.</strong> What you tell Oliver in private stays private. Your partner can't see your private chats or your journal, and nothing you say privately is shared unless you say so. Your data is encrypted at rest and stored in Australia. None of it is used to train AI. You can download it or delete it from the app.</p>
@@ -63,6 +68,8 @@
     <ul>
       <li>Your chats with Oliver and with your best friend in the app, your shared chat with your partner, your journal, your side of a fight, plans and dates, and game answers.</li>
       <li>Photos, videos and voice notes you send.</li>
+      <li>What you say into the microphone to type a message. The recording is turned into text for the message box and then deleted.</li>
+      <li>Spoken copies of Oliver's and your best friend's messages, made when you tap "Listen".</li>
       <li>Let's Fight audio, only when you both opt in. The audio is deleted once it has been transcribed.</li>
     </ul>
     <h3>Matching preferences (single members only)</h3>
@@ -105,15 +112,16 @@
       <li><strong>Resend</strong> sends the sign-in code emails.</li>
       <li><strong>Google</strong> provides the website analytics.</li>
       <li>The photos and screenshots you send also go to Anthropic, so Oliver can see what you shared.</li>
+      <li><strong>Sarvam AI</strong> turns speech into text and text into speech. When you dictate a message or send a voice note in a chat with Oliver or your best friend, the recording goes to Sarvam AI to be turned into text. When you tap "Listen" on a message from Oliver or your best friend, the text of that message goes to Sarvam AI to be read aloud in that character's voice. Both travel over an encrypted connection.</li>
       <li><strong>Expo</strong>, <strong>Apple</strong> and <strong>Google</strong> deliver push notifications. We hand each notification to Expo's push service, which passes it to Apple or Google for your phone. They see your push token and the text of the notification.</li>
-      <li>Built in but not switched on yet, listed here so you know before they are: <strong>Deepgram</strong> would turn Let's Fight audio and voice notes into text; <strong>Voyage AI</strong> would turn Oliver's memories into search vectors; <strong>Sentry</strong> would receive crash reports with no message text, e-mail address or IP address; and <strong>RevenueCat</strong>, with Apple and Google, would handle Plus billing once Plus is on sale. We will update the date at the top of this policy when any of them is turned on.</li>
+      <li>Built in but not switched on yet, listed here so you know before they are: <strong>Deepgram</strong> would turn Let's Fight audio into text, and would turn dictation and voice notes into text whenever Sarvam AI cannot; <strong>Voyage AI</strong> would turn Oliver's memories into search vectors; <strong>Sentry</strong> would receive crash reports with no message text, e-mail address or IP address; and <strong>RevenueCat</strong>, with Apple and Google, would handle Plus billing once Plus is on sale. We will update the date at the top of this policy when any of them is turned on.</li>
     </ul>
-    <p>Our servers and your stored data are in Australia. Anthropic, Resend, Expo, Apple and Google process data outside Australia, for example in the United States. Everything we send them travels over an encrypted connection, and we send only what the job needs. Anthropic gets what Oliver works on: the chat messages Oliver replies to, the memories Oliver draws on, what you write in your journal and in Let's Fight, the photos and screenshots you share, and the game, date and plan content Oliver helps with. Resend gets the e-mail address a sign-in code goes to. Expo, Apple and Google get your push token and the notification text. Google Analytics on the website processes visit data outside Australia too.</p>
+    <p>Our servers and your stored data are in Australia. Anthropic, Sarvam AI, Resend, Expo, Apple and Google process data outside Australia. Sarvam AI is an Indian company; its own terms say it processes and stores information in India and may transfer it to other countries where it and its service providers operate. Everything we send them travels over an encrypted connection, and we send only what the job needs. Anthropic gets what Oliver works on: the chat messages Oliver replies to, the memories Oliver draws on, what you write in your journal and in Let's Fight, the photos and screenshots you share, and the game, date and plan content Oliver helps with. Sarvam AI gets the recordings you dictate or send as voice notes in those chats, and the text of the messages you choose to listen to. Resend gets the e-mail address a sign-in code goes to. Expo, Apple and Google get your push token and the notification text. Google Analytics on the website processes visit data outside Australia too.</p>
 
     <h2>How we protect it</h2>
     <ul>
       <li>Your chats, journal, fight sides and summaries, plans, memories, captions, game answers, names and email address are encrypted at rest, with keys per person or per relationship.</li>
-      <li>Photos, videos and voice notes are encrypted before they are stored, and every time one is opened the read is logged.</li>
+      <li>Photos, videos and voice notes are encrypted before they are stored, and every time one is opened the read is logged. Spoken copies of messages are encrypted the same way, with the same key as the chat they come from.</li>
       <li>You can turn on an app lock in the app, so Cuddle Pop asks for Face ID or your fingerprint.</li>
     </ul>
     <p>This is encryption at rest, not end-to-end encryption. Oliver needs to read what you write in order to reply, so our servers can decrypt it. When your data is purged we delete the keys too, so copies left in old backups can no longer be read.</p>
@@ -157,6 +165,8 @@
     <ul>
       <li>Let's Fight audio: deleted once transcribed.</li>
       <li>Voice notes: as long as your voice-note setting says.</li>
+      <li>Dictation recordings: deleted once they have been turned into text.</li>
+      <li>Spoken copies of messages ("Listen"): kept for up to 30 days so listening again is quick, then deleted. When you delete your account, or a shared space is wiped, they can no longer be read straight away, because the encryption key of the chat they came from is destroyed.</li>
       <li>Deleted photos, videos and voice notes: removed from storage about a day after deletion.</li>
       <li>Your account and what you write: kept while your account exists. When you delete your account, your private chats, journal, photos, voice notes, game answers, plans and memories are deleted straight away, your e-mail address, name and age are removed, your encryption key is destroyed, and anything you wrote in a shared chat is blanked out.</li>
       <li>Ended relationships: when a couple ends their space, or one person leaves or deletes their account, the shared space becomes read-only for 180 days. Nobody new can join it. After 180 days its chats, photos, memories, fight summaries and plans, date plans and game answers are deleted (a fight keeps only its dates and status) and its encryption key is destroyed.</li>
