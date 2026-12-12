@@ -498,6 +498,9 @@
         function (err) {
           // A "Had a fight" link opens with a peek: the gate's Start makes the session (ADR 0041).
           if (err && err.code === 'gate_needed') return peekChat();
+          // An invite into a relationship of 3+ (ADR 0044): the web side is pair-only, so this
+          // person joins in the app. Shruti 2026-12-12: this showed "Something went sideways".
+          if (err && err.code === 'pair_only') return joinInApp();
           if (held && wasChat() && chatEnding(err)) return explainChatEnd(err);
           // We held this link's token and it is used anyway: most likely they joined in the app.
           if (err && err.code === 'invite_used' && held) err.held = true;
@@ -516,6 +519,19 @@
     function chatEnding(err) {
       var c = err && err.code;
       return isExpired(c) || c === 'invite_used' || c === 'invalid_token' || c === 'relationship_full';
+    }
+
+    function joinInApp() {
+      set({ screen: 'loading', notice: null });
+      return api('GET', '/invites/' + encodeURIComponent(code) + '/peek').then(function (p) {
+        p = p || {};
+        s.name = cleanName(p.inviter_first_name);
+        s.you = cleanName(p.your_name);
+        if (p.download) s.download = p.download;
+        if (p.status === 'joined') return set({ screen: 'joined', busy: false });
+        if (p.status === 'closed') return set({ screen: 'linkClosed', busy: false });
+        set({ screen: 'groupJoin', busy: false });
+      }, fail);
     }
 
     function peekChat() {
@@ -1546,6 +1562,14 @@
         el('h1.title', { text: (st.name || 'Someone') + ' wants you to meet Oliver.' }),
         el('p.lede', { text: "I'm Oliver, the friend you two have in common. " + (st.name || 'They') + ' told me a bit about you. Now it’s your turn, and only on your terms. Get the app and you’re in.' }),
         promisesCard(st),
+      ].concat(installBlock(st));
+    },
+
+    groupJoin: function (st) {
+      return [
+        el('p.eyebrow', { text: hey(st) || 'An invite from ' + (st.name || 'your person') }),
+        el('h1.title', { text: (st.name || 'Someone') + ' wants you in their relationship.' }),
+        el('p.lede', { text: "I'm Oliver, the friend everyone in it shares. Get Cuddle Pop and tap this link again to join them. You'll see the group chat from the day you join." }),
       ].concat(installBlock(st));
     },
 
