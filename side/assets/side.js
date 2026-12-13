@@ -1179,12 +1179,24 @@
     );
   }
 
-  function installBlock(st) {
+  // The group invite page's download buttons: the store meta tags are empty until the listings are
+  // public, so the links the peek sends (download.android_url / ios_url) are the way to get the app.
+  function groupDownloads(st) {
+    var dl = st.download || {};
+    var out = [];
+    if (dl.android_url && !stores.android) out.push(el('a.btn.primary', { href: dl.android_url, rel: 'noopener', text: 'Get the Android app' }));
+    if (dl.ios_url && !stores.ios) out.push(el('a.btn.primary', { href: dl.ios_url, rel: 'noopener', text: 'Get the iPhone app' }));
+    return out.length ? [el('div.btns', null, out)] : [];
+  }
+
+  function installBlock(st, opts) {
     var links = [];
     if (stores.ios) links.push(el('a.btn.primary', { href: stores.ios, rel: 'noopener', text: 'Get it on the App Store' }));
     if (stores.android) links.push(el('a.btn.primary', { href: stores.android, rel: 'noopener', text: 'Get it on Google Play' }));
     var openRow = null;
-    if (appState.known) {
+    if (opts && opts.noOpenRow) {
+      if (appState.missing) openRow = el('p.small', { text: "Looks like the app isn't on this phone yet. Get it, then come back here and tap Open in the app." });
+    } else if (appState.known) {
       openRow = el('a.btn.lemon', { href: schemeUrl(), text: 'Open in the app', on: { click: function (e) { e.preventDefault(); tryOpenApp(); } } });
     } else if (appState.missing) {
       openRow = el('div', null,
@@ -1195,7 +1207,7 @@
       openRow = el('button.link', { type: 'button', text: 'I already have the app', on: { click: tryOpenApp } });
     }
     return [
-      links.length ? el('div.btns', null, links) : el('p.small', { text: 'Search for Cuddle Pop in the App Store or Google Play.' }),
+      links.length ? el('div.btns', null, links) : (opts && opts.noSearch ? null : el('p.small', { text: 'Search for Cuddle Pop in the App Store or Google Play.' })),
       openRow,
       nextStepCard(st),
     ];
@@ -1569,8 +1581,11 @@
       return [
         el('p.eyebrow', { text: hey(st) || 'An invite from ' + (st.name || 'your person') }),
         el('h1.title', { text: (st.name || 'Someone') + ' wants you in their relationship.' }),
-        el('p.lede', { text: "I'm Oliver, the friend everyone in it shares. Get Cuddle Pop and tap this link again to join them. You'll see the group chat from the day you join." }),
-      ].concat(installBlock(st));
+        el('p.lede', { text: "I'm Oliver, the friend everyone in it shares. You join them in the Cuddle Pop app. Have it already? Tap Open in the app. If not, get it first, then come back to this page and tap Open in the app. You'll see the group chat from the day you join." }),
+        // Founder 2026-12-13 "invitation is not working": "tap this link again" reopened this
+        // same page, so the person looped here. The app link (cuddlepop://join/<code>) is the way in.
+        el('a.btn.lemon', { href: schemeUrl(), text: 'Open in the app', on: { click: function (e) { e.preventDefault(); tryOpenApp(); } } }),
+      ].concat(groupDownloads(st), installBlock(st, { noOpenRow: true, noSearch: !!groupDownloads(st).length }));
     },
 
     gameintro: function (st) {
