@@ -2,8 +2,8 @@
 <html lang="en" class="scroll-smooth">
 <head>
   <meta charset="UTF-8">
-  <title>Cuddle Pop: the AI friend for long-distance couples who hears both sides</title>
-  <meta name="description" content="meet Oliver, the friend you both share, from two time zones. each of you tells your side privately, whenever your day allows. Oliver hears both and helps you sort it out before the next call. free early access.">
+  <title>Cuddle Pop: the AI friend for couples who hears both sides</title>
+  <meta name="description" content="meet Oliver, the friend you both share. each of you tells your side privately, whenever you're ready. Oliver hears both and helps you sort it out together. free while we're in beta.">
   <link rel="canonical" href="https://cuddlepop.com/">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#FCF9F4">
@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="Cuddle Pop">
   <meta property="og:url" content="https://cuddlepop.com/">
   <meta property="og:title" content="Oliver wants to hear your side.">
-  <meta property="og:description" content="Cuddle Pop is the friend who's heard both sides, in both time zones. tell Oliver yours, privately. sort it out before the next call.">
+  <meta property="og:description" content="Cuddle Pop is the friend who's heard both sides. tell Oliver yours, privately. then sort it out together.">
   <meta property="og:image" content="https://cuddlepop.com/assets/og.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -21,7 +21,7 @@
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Oliver wants to hear your side.">
-  <meta name="twitter:description" content="Cuddle Pop is the friend who's heard both sides, in both time zones. tell Oliver yours, privately. sort it out before the next call.">
+  <meta name="twitter:description" content="Cuddle Pop is the friend who's heard both sides. tell Oliver yours, privately. then sort it out together.">
   <meta name="twitter:image" content="https://cuddlepop.com/assets/og.png?v=2">
 
   <link rel="icon" href="/assets/favicon.svg?v=2" type="image/svg+xml">
@@ -34,7 +34,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Epilogue:wght@600;700;800&amp;family=Plus+Jakarta+Sans:wght@400;500;700&amp;family=JetBrains+Mono:wght@500;600&amp;family=Instrument+Serif:ital@1&amp;family=Caveat:wght@500&amp;display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Epilogue:wght@600;700;800&amp;family=Plus+Jakarta+Sans:wght@400;500;700&amp;family=JetBrains+Mono:wght@500;600&amp;family=Instrument+Serif:ital@1&amp;family=Caveat:wght@500&amp;display=swap"></noscript>
 
-  <link rel="stylesheet" href="assets/site.css?v=babd26ed87">
+  <link rel="stylesheet" href="assets/site.css?v=13b9dd37cb">
 
   <style>
     /* Prevent iOS horizontal rubber banding, hide scrollbars */
@@ -90,16 +90,12 @@
       #dock .tab-btn[aria-current]::after{display:none}
     }
     .ic{width:1.15em;height:1.15em;display:inline-block;vertical-align:-0.22em;flex-shrink:0}
-    /* the ADHD Mode tab: tilted like a sticker, wiggles every few seconds */
-    @keyframes adhd-wiggle{0%,86%,100%{transform:rotate(-2deg)}89%{transform:rotate(3deg) scale(1.06)}92%{transform:rotate(-4deg) scale(1.06)}95%{transform:rotate(2deg)}}
-    #adhd-tab{transform:rotate(-2deg);animation:adhd-wiggle 6s ease-in-out infinite}
-    #adhd-tab:hover{animation-play-state:paused}
-    @media (prefers-reduced-motion:reduce){#adhd-tab,.wave-bar,.animate-ping{animation:none}html.scroll-smooth{scroll-behavior:auto}}
+    @media (prefers-reduced-motion:reduce){.wave-bar,.animate-ping{animation:none}html.scroll-smooth{scroll-behavior:auto}}
     .ic-lg{width:2rem;height:2rem}
     .ic-xl{width:2.75rem;height:2.75rem}
   </style>
 
-  <script src="assets/track.js?v=7691872161" defer></script>
+  <script src="assets/track.js?v=869eef0943" defer></script>
 
   <script type="application/ld+json">
   {
@@ -118,7 +114,7 @@
     "name": "Cuddle Pop",
     "applicationCategory": "LifestyleApplication",
     "operatingSystem": "iOS, Android",
-    "description": "Cuddle Pop gives a long-distance couple Oliver, the AI mutual friend they share. Each partner tells their side privately from their own time zone, and Oliver helps them agree on what happens next before the next call.",
+    "description": "Cuddle Pop gives a couple Oliver, the AI mutual friend they share. Each partner tells their side privately, and Oliver helps them agree on what happens next.",
     "url": "https://cuddlepop.com/",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
@@ -133,7 +129,7 @@
       "name": "can my partner see my private chats?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "no. only your effort trend, if you both opt in."
+        "text": "no. your private chats and journal stay yours. Oliver brings something into the shared chat only when you say it can."
       }
     },
     {
@@ -221,7 +217,7 @@
       "name": "does it work long distance?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "yes. that's who it's built for. you each tell Oliver your side whenever your day allows, and Let's Fight works on video calls. the time zones are still your problem."
+        "text": "yes. you each tell Oliver your side whenever your day allows, and Let's Fight works on video calls. the time zones are still your problem."
       }
     },
     {
@@ -250,10 +246,6 @@
         </div>
       </a>
       <div class="flex items-center gap-2">
-        <a href="/adhd/" onclick="window.track && track('mode_switch', { to: 'adhd' })" id="adhd-tab" class="inline-flex items-center gap-1.5 bg-brand-primary text-white text-xs font-heading font-extrabold tracking-wide px-3.5 py-2 rounded-full border-2 border-brand-dark shadow-pop hover:shadow-pop-lg hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all xl:text-sm xl:px-5 xl:py-2.5">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="#FEF08A" stroke="#1C1917"/></svg>
-          <span>ADHD Mode</span>
-        </a>
         <a href="#early-access" onclick="scrollToEarlyAccess(event, 'nav')" class="xl:text-sm xl:px-4 xl:py-2 hidden items-center gap-1.5 bg-brand-primary text-white text-xs font-bold px-3 py-1.5 rounded-full border-2 border-brand-dark shadow-pop-sm hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all">
           <span>meet Oliver</span>
           <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg>
@@ -297,23 +289,20 @@
     <!-- ========== 1. HERO: what is this, is it for me? ========== -->
     <section id="panel-home" class="space-y-8 md:space-y-0 md:grid md:grid-cols-2 md:gap-8 md:items-center xl:grid-cols-[1.05fr_1fr] xl:gap-14">
       <div class="text-center space-y-4 md:text-left xl:space-y-6">
-        <p class="text-[11px] font-mono tracking-[0.06em] text-stone-500 md:text-xs"><span aria-hidden="true" class="inline-block w-5 h-[6px] mr-2 align-middle bg-brand-lemon border border-brand-dark"></span><span>for couples who love their person from a different time zone.</span></p>
+        <p class="text-[11px] font-mono tracking-[0.06em] text-stone-500 md:text-xs"><span aria-hidden="true" class="inline-block w-5 h-[6px] mr-2 align-middle bg-brand-lemon border border-brand-dark"></span><span>for every couple who's had the same fight twice.</span></p>
         <h1 class="font-heading font-extrabold text-4xl sm:text-5xl md:text-4xl lg:text-5xl text-brand-dark leading-[1.04] tracking-[-0.035em] xl:text-7xl xl:leading-[0.98]">
           every couple needs that one friend who's <span class="bg-brand-lemon px-2 py-0.5 rounded-md border border-brand-dark shadow-pop-sm inline-block rotate-[-1deg] px-3"><span class="font-accent italic font-normal text-[1.08em] tracking-[-0.01em]">heard both sides.</span></span>
         </h1>
         <p class="text-base text-stone-600 max-w-[60ch] mx-auto leading-[1.6] md:mx-0 xl:text-lg xl:leading-[1.6]">
-          Oliver is the friend you'd both text after a fight, if that friend somehow wasn't on anyone's side. you each share your version, privately, whenever your day allows. then Oliver helps the two of you sort it out before the next call instead of after a week of silence across two time zones.</p>
+          Oliver is the friend you'd both text after a fight, if that friend somehow wasn't on anyone's side. you each share your version, privately, whenever you're ready. then Oliver helps the two of you sort it out together, instead of after a week of silence.</p>
         <div class="pt-1 space-y-2">
           <div class="flex flex-wrap items-center justify-center gap-3 md:justify-start">
-          <a href="#early-access" onclick="scrollToEarlyAccess(event, 'hero')" class="inline-flex items-center gap-2 bg-brand-primary text-white font-heading font-bold tracking-[-0.01em] text-sm sm:text-base px-5 py-3 rounded-xl border-2 border-brand-dark shadow-pop hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all">
-            <span>meet Oliver, it's free</span>
-            <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg>
-          </a>
-          <button type="button" onclick="openGetApp('hero')" class="inline-flex items-center gap-2 bg-white text-brand-dark font-heading font-bold tracking-[-0.01em] text-sm sm:text-base px-5 py-3 rounded-xl border-2 border-brand-dark shadow-pop hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all">
+          <button type="button" onclick="openGetApp('hero')" class="inline-flex items-center gap-2 bg-brand-primary text-white font-heading font-bold tracking-[-0.01em] text-sm sm:text-base px-5 py-3 rounded-xl border-2 border-brand-dark shadow-pop hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all">
             <span>get the app</span>
+            <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg>
           </button>
           </div>
-          <p class="text-[11px] font-mono text-stone-500">no card. one email when it's your turn. what you said never reaches them.</p>
+          <p class="text-[11px] font-mono text-stone-500">free while we're in beta. no card. what you said never reaches them.</p>
         </div>
         <p class="flex items-center justify-center gap-3 max-w-md mx-auto text-sm text-brand-dark text-left leading-snug md:mx-0 md:justify-start xl:text-base">
           <svg class="ic ic-xl" aria-hidden="true"><use href="#i-friend"/></svg>
@@ -447,7 +436,7 @@
             <svg class="ic ic-lg" aria-hidden="true"><use href="#i-both-sides"/></svg>
           </div>
           <div class="font-heading font-bold text-[17px] text-brand-dark xl:text-lg">end on one thing you both said yes to.</div>
-          <p class="text-sm text-stone-600 leading-[1.6] md:text-[15px]">small and specific. the call goes in both calendars, in both time zones. Oliver checks in so it actually happens.</p>
+          <p class="text-sm text-stone-600 leading-[1.6] md:text-[15px]">small and specific. it goes in both calendars. Oliver checks in so it actually happens.</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-2 text-xs md:text-sm">
@@ -604,7 +593,7 @@
         <div class="space-y-2 md:space-y-0 md:grid md:grid-cols-2 md:gap-3 md:items-start">
           <div class="border border-brand-dark rounded-xl overflow-hidden bg-brand-cream/40">
             <button type="button" onclick="toggleFaq(this)" aria-expanded="false" class="w-full p-3 text-left font-heading font-semibold text-[15px] leading-snug text-brand-dark flex items-center justify-between gap-2"><span>can my partner see my private chats?</span><span class="faq-ic inline-flex transition-transform"><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></span></button>
-            <div class="faq-a hidden p-3 pt-0 text-sm text-stone-600 leading-[1.6] border-t border-dashed border-stone-300 md:text-[15px]">no. only your effort trend, if you both opt in.</div>
+            <div class="faq-a hidden p-3 pt-0 text-sm text-stone-600 leading-[1.6] border-t border-dashed border-stone-300 md:text-[15px]">no. your private chats and journal stay yours. Oliver brings something into the shared chat only when you say it can.</div>
           </div>
           <div class="border border-brand-dark rounded-xl overflow-hidden bg-brand-cream/40">
             <button type="button" onclick="toggleFaq(this)" aria-expanded="false" class="w-full p-3 text-left font-heading font-semibold text-[15px] leading-snug text-brand-dark flex items-center justify-between gap-2"><span>why not just ask ChatGPT?</span><span class="faq-ic inline-flex transition-transform"><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></span></button>
@@ -648,7 +637,7 @@
           </div>
           <div class="border border-brand-dark rounded-xl overflow-hidden bg-brand-cream/40">
             <button type="button" onclick="toggleFaq(this)" aria-expanded="false" class="w-full p-3 text-left font-heading font-semibold text-[15px] leading-snug text-brand-dark flex items-center justify-between gap-2"><span>does it work long distance?</span><span class="faq-ic inline-flex transition-transform"><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></span></button>
-            <div class="faq-a hidden p-3 pt-0 text-sm text-stone-600 leading-[1.6] border-t border-dashed border-stone-300 md:text-[15px]">yes. that's who it's built for. you each tell Oliver your side whenever your day allows, and Let's Fight works on video calls. the time zones are still your problem.</div>
+            <div class="faq-a hidden p-3 pt-0 text-sm text-stone-600 leading-[1.6] border-t border-dashed border-stone-300 md:text-[15px]">yes. you each tell Oliver your side whenever your day allows, and Let's Fight works on video calls. the time zones are still your problem.</div>
           </div>
           <div class="border border-brand-dark rounded-xl overflow-hidden bg-brand-cream/40">
             <button type="button" onclick="toggleFaq(this)" aria-expanded="false" class="w-full p-3 text-left font-heading font-semibold text-[15px] leading-snug text-brand-dark flex items-center justify-between gap-2"><span>what if we break up?</span><span class="faq-ic inline-flex transition-transform"><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></span></button>
@@ -728,7 +717,8 @@
      </div>
       <div class="text-[10px] text-stone-500 font-mono md:text-right md:shrink-0 space-y-1">
         <p>© 2026 Cuddle Pop</p>
-        <p><a href="/privacy/" class="underline underline-offset-2 hover:text-brand-dark">Privacy policy</a> <span aria-hidden="true">·</span> <a href="/terms/" class="underline underline-offset-2 hover:text-brand-dark">Terms of use</a></p>
+        <p><a href="/privacy/" class="underline underline-offset-2 hover:text-brand-dark">Privacy policy</a> <span aria-hidden="true">·</span> <a href="/terms/" class="underline underline-offset-2 hover:text-brand-dark">Terms of use</a> <span aria-hidden="true">·</span> <button type="button" onclick="window.cpConsent && cpConsent.open()" class="underline underline-offset-2 hover:text-brand-dark">cookie settings</button></p>
+        <p><a href="/adhd/" onclick="window.track && track('mode_switch', { to: 'adhd' })" class="underline underline-offset-2 hover:text-brand-dark">ADHD Mode</a></p>
       </div>
     </footer>
 
