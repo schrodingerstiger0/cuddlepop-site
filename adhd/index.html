@@ -34,7 +34,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Epilogue:wght@700;900&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;family=JetBrains+Mono:wght@700&amp;display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Epilogue:wght@700;900&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;family=JetBrains+Mono:wght@700&amp;display=swap"></noscript>
 
-  <link rel="stylesheet" href="/assets/site.css?v=13b9dd37cb">
+  <link rel="stylesheet" href="/assets/site.css?v=53aed48294">
 
   <style>
     body {
@@ -142,7 +142,8 @@
     "name": "Cuddle Pop",
     "url": "https://cuddlepop.com/",
     "logo": "https://cuddlepop.com/assets/apple-touch-icon.png?v=2",
-    "slogan": "the friend who's heard both sides."
+    "slogan": "the friend who's heard both sides.",
+    "sameAs": ["https://www.instagram.com/icuddlepop/"]
   }
   </script>
   <script type="application/ld+json">
@@ -203,7 +204,7 @@
       </a>
       <div class="flex items-center gap-2">
         <a href="/" onclick="window.track && track('mode_switch', { to: 'full' })" class="pop-btn px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-extrabold bg-white border-2 border-ink rounded-full shadow-pop-sm whitespace-nowrap">full site</a>
-        <a href="#early-access" onclick="scrollToEarlyAccess(event, 'header')" class="pop-btn px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-extrabold bg-lemon border-2 border-ink rounded-full shadow-pop whitespace-nowrap">meet Oliver</a>
+        <a href="#early-access" onclick="event.preventDefault(); openGetApp('header')" class="pop-btn px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-extrabold bg-lemon border-2 border-ink rounded-full shadow-pop whitespace-nowrap">meet Oliver</a>
       </div>
     </div>
   </header>
@@ -515,20 +516,9 @@
       <div class="max-w-xl md:max-w-3xl xl:max-w-5xl mx-auto bg-lemon border-2 border-ink rounded-3xl p-6 sm:p-10 xl:p-14 shadow-pop-lg text-center md:text-left md:grid md:grid-cols-[auto_1fr] md:gap-x-8 xl:gap-x-14 md:items-center reveal">
         <svg class="w-16 h-16 mx-auto mb-3 md:w-36 md:h-36 md:mx-0 md:mb-0 md:row-span-4 xl:w-52 xl:h-52" aria-hidden="true"><use href="#oliver-face"/></svg>
         <h2 class="font-heading font-black text-2xl sm:text-3xl xl:text-5xl mb-6">be one of the first couples to meet Oliver.</h2>
-        <form onsubmit="handleWaitlist(event)" class="max-w-md mx-auto md:mx-0 xl:max-w-lg space-y-3 mb-3">
-          <input type="hidden" name="ref" id="waitlist-ref" value="">
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input type="email" id="waitlist-email" aria-label="your email" required placeholder="your email" autocomplete="email" class="w-full min-w-0 px-4 py-3 bg-white border-2 border-ink rounded-full text-sm font-bold placeholder:text-ink/50 focus:outline-none focus:ring-2 focus:ring-violet shadow-pop-sm">
-            <button type="submit" id="waitlist-submit" class="pop-btn px-6 py-3 bg-violet text-white font-extrabold text-sm border-2 border-ink rounded-full shadow-pop whitespace-nowrap"><span>count us in</span></button>
-          </div>
-          <p id="waitlist-error" class="hidden text-xs font-bold text-red-700" role="alert"></p>
-          <div id="waitlist-success" class="hidden text-sm font-bold bg-white border-2 border-ink rounded-full py-2 px-4">you're in. now send this to your person.</div>
-          <div id="share-wrap" class="hidden justify-center md:justify-start">
-            <button type="button" id="share-btn" onclick="shareInvite()" class="pop-btn px-6 py-3 bg-violet text-white font-extrabold text-sm border-2 border-ink rounded-full shadow-pop"><span id="share-label">send to your person</span></button>
-          </div>
-        </form>
-        <p class="text-xs font-bold text-ink/80">no card. one email when it's your turn.</p>
-        <p class="text-xs font-bold mt-2"><button type="button" onclick="openGetApp('footer')" class="underline underline-offset-2 decoration-2 hover:text-violet">get the app</button></p>
+        <p class="text-sm font-bold text-ink/80 mb-4">free while we're in beta. on Android now.</p>
+        <div class="mb-4"><button type="button" onclick="openGetApp('footer')" class="pop-btn inline-flex items-center justify-center px-7 py-3 bg-violet text-white font-extrabold text-sm border-2 border-ink rounded-full shadow-pop">get the app</button></div>
+        <p class="text-xs font-bold"><a href="https://www.instagram.com/icuddlepop/" target="_blank" rel="noopener" onclick="window.track && track('instagram_click', { location: 'cta' })" class="inline-flex items-center gap-1 underline underline-offset-2 decoration-2 hover:text-violet"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-2px"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg><span>follow @icuddlepop</span></a></p>
       </div>
     </section>
   </main>
@@ -543,6 +533,7 @@
       <div class="text-xs font-bold text-ink/70 space-y-1">
         <div>&copy; 2026 Cuddle Pop</div>
         <div><a href="/privacy/" class="underline underline-offset-2 hover:text-violet">Privacy policy</a> <span aria-hidden="true">·</span> <a href="/terms/" class="underline underline-offset-2 hover:text-violet">Terms of use</a> <span aria-hidden="true">·</span> <button type="button" onclick="window.cpConsent && cpConsent.open()" class="underline underline-offset-2 hover:text-violet">cookie settings</button></div>
+        <div><a href="https://www.instagram.com/icuddlepop/" target="_blank" rel="noopener" onclick="window.track && track('instagram_click', { location: 'footer' })" class="inline-flex items-center gap-1 underline underline-offset-2 hover:text-violet"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-2px"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg><span>@icuddlepop</span></a></div>
       </div>
     </div>
   </footer>
@@ -565,8 +556,8 @@
         <a id="get-app-dl-ios" href="#" onclick="window.track && track('get_app_download', { platform: 'ios' })" class="pop-btn inline-flex w-full items-center justify-center bg-violet text-white font-extrabold text-sm px-5 py-3 rounded-full border-2 border-ink shadow-pop">get it on iOS</a>
       </div>
       <div id="get-app-not-ready" class="hidden space-y-3 text-center">
-        <p class="text-sm font-bold">not out yet. leave your email, we'll send the link the day it's ready.</p>
-        <button type="button" onclick="closeGetApp(); goToWaitlist();" class="pop-btn inline-flex w-full items-center justify-center bg-violet text-white font-extrabold text-sm px-5 py-3 rounded-full border-2 border-ink shadow-pop">count us in</button>
+        <p class="text-sm font-bold">not on iPhone yet. follow us on Instagram, we'll post the day it's out.</p>
+        <a href="https://www.instagram.com/icuddlepop/" target="_blank" rel="noopener" onclick="window.track && track('instagram_click', { location: 'get_app' })" class="pop-btn inline-flex w-full items-center justify-center gap-2 bg-violet text-white font-extrabold text-sm px-5 py-3 rounded-full border-2 border-ink shadow-pop"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-2px"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg><span>follow @icuddlepop</span></a>
       </div>
     </div>
   </div>
@@ -700,120 +691,6 @@
         btn.setAttribute('aria-expanded', 'true');
         const q = btn.querySelector('span');
         window.track && track('faq_open', { question: q ? q.textContent.trim() : '' });
-      }
-    }
-
-    // Early access
-    function goToWaitlist() {
-      const el = document.getElementById('early-access');
-      if (!el) return;
-      el.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'center' });
-      const input = document.getElementById('waitlist-email');
-      if (input) setTimeout(() => input.focus({ preventScroll: true }), 500);
-    }
-    function scrollToEarlyAccess(e, location) {
-      if (e) e.preventDefault();
-      if (location) window.track && track('cta_click', { location: location });
-      goToWaitlist();
-    }
-    function waitlistBase() {
-      var m = document.querySelector('meta[name="api-base"]');
-      var base = (m && m.getAttribute('content')) || '';
-      return (base || (window.location.origin + '/v1')).replace(/\/$/, '');
-    }
-    function setWaitlistError(msg) {
-      var el = document.getElementById('waitlist-error');
-      if (!el) return;
-      el.textContent = msg || '';
-      el.classList.toggle('hidden', !msg);
-    }
-    function handleWaitlist(e) {
-      e.preventDefault();
-      var input = document.getElementById('waitlist-email');
-      var submitBtn = document.getElementById('waitlist-submit');
-      var successMsg = document.getElementById('waitlist-success');
-      var refInput = document.getElementById('waitlist-ref');
-      if (!input || !input.value) return;
-      window.track && track('cta_click', { location: 'footer' });
-      setWaitlistError('');
-      submitBtn.disabled = true;
-      var label = submitBtn.innerHTML;
-      submitBtn.innerHTML = '<span>one sec...</span>';
-      var body = { email: input.value.trim(), ref: refInput && refInput.value ? refInput.value : null, source: 'adhd' };
-      var done = function (ok, msg) {
-        if (ok) {
-          submitBtn.classList.add('hidden');
-          input.disabled = true;
-          successMsg.classList.remove('hidden');
-          window.track && track('waitlist_signup', { ref: body.ref || '' });
-          showShare();
-        } else {
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = label;
-          setWaitlistError(msg);
-        }
-      };
-      fetch(waitlistBase() + '/waitlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      }).then(function (r) {
-        if (r.status === 202 || r.status === 200) return done(true);
-        if (r.status === 422) return done(false, "that email doesn't look right.");
-        if (r.status === 429) return done(false, 'too many tries from here. give it an hour.');
-        if (r.status === 404) return done(false, "the list isn't open yet. check back soon.");
-        return done(false, "couldn't reach us. try again in a bit.");
-      }).catch(function () { done(false, "couldn't reach us. try again in a bit."); });
-    }
-    (function fillRef() {
-      try {
-        const ref = new URLSearchParams(window.location.search).get('ref');
-        const el = document.getElementById('waitlist-ref');
-        if (ref && el) el.value = ref.replace(/[^a-z0-9_-]/gi, '').slice(0, 64);
-      } catch (err) { /* old browser: leave ref empty */ }
-    })();
-
-    // Share step after sign-up: native share sheet when available, else copy the link
-    const INVITE_URL = 'https://cuddlepop.com/?ref=invite';
-    const INVITE_TEXT = 'Oliver wants to hear your side.';
-    const canShare = typeof navigator.share === 'function';
-    function showShare() {
-      const wrap = document.getElementById('share-wrap');
-      const label = document.getElementById('share-label');
-      if (!wrap) return;
-      if (!canShare && label) label.textContent = 'copy link';
-      wrap.classList.remove('hidden');
-      wrap.classList.add('flex');
-    }
-    function copyText(text) {
-      if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
-      return new Promise((resolve, reject) => {
-        const ta = document.createElement('textarea');
-        ta.value = text; ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed'; ta.style.opacity = '0';
-        document.body.appendChild(ta); ta.select();
-        const ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-        ok ? resolve() : reject(new Error('copy failed'));
-      });
-    }
-    let copyTimer = null;
-    function copyInvite() {
-      const label = document.getElementById('share-label');
-      copyText(INVITE_TEXT + ' ' + INVITE_URL).then(() => {
-        if (!label) return;
-        label.textContent = 'copied.';
-        clearTimeout(copyTimer);
-        copyTimer = setTimeout(() => { label.textContent = 'copy link'; }, 2000);
-      }).catch(() => {});
-    }
-    function shareInvite() {
-      if (canShare) {
-        window.track && track('invite_share', { method: 'share' });
-        navigator.share({ title: 'Cuddle Pop', text: INVITE_TEXT, url: INVITE_URL }).catch(() => {});
-      } else {
-        window.track && track('invite_share', { method: 'copy' });
-        copyInvite();
       }
     }
 
