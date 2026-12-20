@@ -749,11 +749,10 @@
         <button type="button" id="get-app-ios" onclick="pickPlatform('ios')" class="font-heading font-bold tracking-[-0.01em] text-brand-dark border-2 border-brand-dark rounded-xl py-3 bg-brand-lavender shadow-pop-sm hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all">iOS</button>
       </div>
       <div id="get-app-ready-android" class="hidden space-y-2 text-center">
-        <a id="get-app-dl-android" download href="#" onclick="window.track && track('get_app_download', { platform: 'android' })" class="inline-flex w-full items-center justify-center gap-2 bg-brand-primary text-white font-heading font-bold tracking-[-0.01em] text-sm px-5 py-3 rounded-xl border-2 border-brand-dark shadow-pop hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all">
-          <span>download for android</span>
+        <a id="get-app-dl-android" href="https://play.google.com/store/apps/details?id=app.cuddlepop.mobile" target="_blank" rel="noopener" onclick="window.track && track('get_app_download', { platform: 'android' })" class="inline-flex w-full items-center justify-center gap-2 bg-brand-primary text-white font-heading font-bold tracking-[-0.01em] text-sm px-5 py-3 rounded-xl border-2 border-brand-dark shadow-pop hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all">
+          <span>get it on Google Play</span>
           <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg>
         </a>
-        <p class="text-xs text-stone-600">your phone will ask you to allow installs from the browser. that's normal.</p>
       </div>
       <div id="get-app-ready-ios" class="hidden text-center">
         <a id="get-app-dl-ios" href="#" onclick="window.track && track('get_app_download', { platform: 'ios' })" class="inline-flex w-full items-center justify-center gap-2 bg-brand-primary text-white font-heading font-bold tracking-[-0.01em] text-sm px-5 py-3 rounded-xl border-2 border-brand-dark shadow-pop hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all">
@@ -772,7 +771,7 @@
   </div>
 
   <script>
-    const APP_LINKS = { android: '', ios: '' }; // TODO(ready): set the APK URL (e.g. 'assets/cuddlepop.apk') and the iOS link when the builds are ready
+    const APP_LINKS = { android: 'https://play.google.com/store/apps/details?id=app.cuddlepop.mobile', ios: '' }; // iOS: set the App Store link when it exists
 
     // Sections the header pills point at, in page order
     const NAV_SECTIONS = ['panel-home', 'panel-how-it-works', 'panel-lets-fight', 'panel-privacy', 'panel-pricing'];
